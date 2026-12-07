@@ -49,6 +49,21 @@ local guiVisible = true
 
 local lockKey = Enum.KeyCode.F
 local listeningForLockKey = false
+local lockKeyBtn, changeLockKeyBtn
+
+local function inputBinding(input)
+    if input.UserInputType == Enum.UserInputType.Keyboard then
+        if input.KeyCode ~= Enum.KeyCode.Unknown then
+            return input.KeyCode
+        end
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+        return Enum.UserInputType.MouseButton2
+    end
+end
+
+local function bindingName(binding)
+    return binding == Enum.UserInputType.MouseButton2 and "Right Click" or binding.Name
+end
 
 local blurple = Color3.fromRGB(34, 197, 94)
 local darkBG = Color3.fromRGB(17, 24, 21)
@@ -142,24 +157,29 @@ track(UserInputService.InputChanged:Connect(function(input)
 end))
 
 track(UserInputService.InputBegan:Connect(function(input)
-    if input.KeyCode == lockKey then
-        rmbDown = true
+    local binding = inputBinding(input)
+    if not binding then return end
+
+    if listeningForLockKey then
+        if binding == Enum.KeyCode.F4 then return end -- reserved for GUI toggle
+        lockKey = binding
+        listeningForLockKey = false
+        rmbDown = false
+        lockKeyBtn.Text = "Key: " .. bindingName(lockKey)
+        changeLockKeyBtn.Text = "Change Key"
+        return
     end
 
-    if listeningForLockKey and input.UserInputType == Enum.UserInputType.Keyboard then
-        if input.KeyCode ~= Enum.KeyCode.Unknown then
-            lockKey = input.KeyCode
-            lockKeyBtn.Text = "Key: " .. lockKey.Name
-            listeningForLockKey = false
-            changeLockKeyBtn.Text = "Change Key"
-        end
-    end
+    if UserInputService:GetFocusedTextBox() then return end
+    if binding == lockKey then rmbDown = true end
 end))
 
 track(UserInputService.InputEnded:Connect(function(input)
-    if input.KeyCode == lockKey then
-        rmbDown = false
-    end
+    if inputBinding(input) == lockKey then rmbDown = false end
+end))
+
+track(UserInputService.WindowFocusReleased:Connect(function()
+    rmbDown = false
 end))
 
 -- Render
@@ -414,7 +434,7 @@ y = y + 18
 lockKeyBtn = Instance.new("TextButton", frame)
 lockKeyBtn.Size = UDim2.new(1, -16, 0, 26)
 lockKeyBtn.Position = UDim2.new(0, 8, 0, y)
-lockKeyBtn.Text = "Key: " .. lockKey.Name
+lockKeyBtn.Text = "Key: " .. bindingName(lockKey)
 lockKeyBtn.TextColor3 = Color3.new(1,1,1)
 lockKeyBtn.BackgroundColor3 = blurple
 lockKeyBtn.Font = Enum.Font.SourceSans
@@ -434,7 +454,8 @@ changeLockKeyBtn.TextSize = 14
 track(changeLockKeyBtn.MouseButton1Click:Connect(function()
     if listeningForLockKey then return end
     listeningForLockKey = true
-    changeLockKeyBtn.Text = "Press a key..."
+    rmbDown = false
+    changeLockKeyBtn.Text = "Key or Right Click..."
     lockKeyBtn.Text = "Key: ..."
 end))
 
